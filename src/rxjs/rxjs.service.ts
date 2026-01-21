@@ -16,11 +16,10 @@ import axios from "axios";
 export class RxjsService {
   private readonly githubURL = "https://api.github.com/search/repositories?q=";
 
-  // Можно добавить другие источники
   private readonly hubs = {
     github: "https://api.github.com/search/repositories?q=",
     gitlab: "https://gitlab.com/api/v4/projects?search=",
-    // и т.д.
+    // другие АПИ
   };
 
   private getFromHub(
@@ -34,7 +33,6 @@ export class RxjsService {
     if (this.hubs[hub]) {
       url = `${this.hubs[hub]}${text}`;
     } else {
-      // По умолчанию GitHub
       url = `${this.hubs.github}${text}`;
     }
 
@@ -42,7 +40,6 @@ export class RxjsService {
 
     return from(axios.get(url)).pipe(
       map((res: any) => {
-        // Обработка разных форматов ответа от разных API
         if (hub === "github") {
           return res.data.items || [];
         } else if (hub === "gitlab") {
@@ -54,7 +51,6 @@ export class RxjsService {
       take(count),
       catchError((error) => {
         console.error(`Error fetching from ${hub}:`, error.message);
-        // Возвращаем пустой массив в случае ошибки
         return of(null).pipe(map(() => []));
       }),
     );
@@ -62,10 +58,7 @@ export class RxjsService {
 
   async searchRepositories(text: string, hub: string = "github"): Promise<any> {
     try {
-      // Определяем количество результатов (можно сделать параметром)
       const count = 10;
-
-      // Создаем Observable
       const data$ = this.getFromHub(text, hub, count).pipe(
         toArray(),
         catchError((error) => {
@@ -74,10 +67,8 @@ export class RxjsService {
         }),
       );
 
-      // Преобразуем Observable в Promise
       const results = await firstValueFrom(data$);
 
-      // Форматируем результаты для единообразного отображения
       return this.formatResults(results, hub);
     } catch (error) {
       console.error("Search repositories error:", error);

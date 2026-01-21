@@ -21,10 +21,6 @@ export class RxjsController {
 
   @Get("repositories/")
   async repositories(@Query() { text, hub }: IParamText) {
-    // Для live search hub может быть не нужен, но оставляем для совместимости
-    // Можно добавить параметр count для количества результатов
-    console.log("Search for:", text, "hub:", hub);
-
     if (!text || text.trim().length < 2) {
       return {
         success: false,
