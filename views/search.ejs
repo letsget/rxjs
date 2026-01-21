@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title || 'RxJS Live Search' %></title>
+    <style>
+        /* Стили из предыдущего примера остаются */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 16px;
+        }
+
+        /* Инпут для поиска */
+        .search-wrapper {
+            position: relative;
+            margin-bottom: 30px;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #667eea;
+            font-size: 20px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 16px 20px 16px 50px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            outline: none;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        .search-input:focus {
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        /* Индикатор загрузки */
+        .loader {
+            display: none;
+            text-align: center;
+            padding: 15px;
+            color: #667eea;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Сообщения */
+        .message {
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+        }
+
+        .hint {
+            background: #e3f2fd;
+            color: #1565c0;
+            border-left: 4px solid #1565c0;
+        }
+
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            border-left: 4px solid #c62828;
+        }
+
+        .info {
+            background: #f3e5f5;
+            color: #7b1fa2;
+            border-left: 4px solid #7b1fa2;
+        }
+
+        /* Результаты */
+        .results-container {
+            margin-top: 20px;
+        }
+
+        .results-header {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #eee;
+        }
+
+        .results-title {
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+
+        .results-count {
+            color: #667eea;
+            font-weight: bold;
+            background: #e8eaf6;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 14px;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+        }
+
+        .repo-card {
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .repo-card:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.1);
+        }
+
+        .repo-title {
+            margin-bottom: 10px;
+        }
+
+        .repo-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            text-decoration: none;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .repo-name:hover {
+            color: #667eea;
+        }
+
+        .repo-description {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+
+        .repo-meta {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            font-size: 13px;
+            color: #888;
+        }
+
+        .repo-stars {
+            color: #ff9800;
+            font-weight: 500;
+        }
+
+        .repo-language {
+            background: #e8eaf6;
+            color: #667eea;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🔍 RxJS Live Search</h1>
+    <p class="subtitle">Поиск репозиториев на GitHub в реальном времени</p>
+
+    <!-- Инпут для поиска -->
+    <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input
+                type="text"
+                id="searchInput"
+                class="search-input"
+                placeholder="Начните вводить название (react, vue, angular)..."
+                value="<%= query || '' %>"
+                autocomplete="off"
+                autofocus
+        >
+    </div>
+
+    <!-- Индикатор загрузки -->
+    <div id="loader" class="loader">
+        <span class="spinner"></span> Ищем репозитории...
+    </div>
+
+    <!-- Сообщение-подсказка -->
+    <div id="hint" class="message hint" style="display: none;">
+        Введите хотя бы 2 символа для начала поиска
+    </div>
+
+    <!-- Сообщение об ошибке -->
+    <div id="error" class="message error" style="display: none;"></div>
+
+    <!-- Контейнер для результатов -->
+    <div id="resultsContainer" class="results-container">
+        <!-- Результаты будут вставлены сюда -->
+    </div>
+</div>
+
+<script>
+    // Элементы DOM
+    const searchInput = document.getElementById('searchInput');
+    const loader = document.getElementById('loader');
+    const hint = document.getElementById('hint');
+    const error = document.getElementById('error');
+    const resultsContainer = document.getElementById('resultsContainer');
+
+    // Переменные для управления запросами
+    let searchTimeout = null;
+    let lastQuery = '';
+
+    // Показ/скрытие элементов
+    function showElement(el) {
+        el.style.display = 'block';
+    }
+
+    function hideElement(el) {
+        el.style.display = 'none';
+    }
+
+    // Функция поиска
+    async function performSearch(query) {
+        if (!query || query.trim() === lastQuery) return;
+
+        lastQuery = query.trim();
+
+        // Показываем загрузку
+        showElement(loader);
+        hideElement(hint);
+        hideElement(error);
+
+        try {
+            // Формируем URL с параметрами
+            const url = `/rxjs/repositories/?text=${encodeURIComponent(query)}&hub=github`;
+
+            // Выполняем запрос
+            const response = await fetch(url);
+            const data = await response.json();
+
+            // Обрабатываем ответ
+            if (data.success === false) {
+                if (data.message && data.message.includes('2 символа')) {
+                    showElement(hint);
+                    hint.textContent = data.message;
+                    resultsContainer.innerHTML = '';
+                } else {
+                    showElement(error);
+                    error.textContent = data.message || 'Ошибка поиска';
+                    resultsContainer.innerHTML = '';
+                }
+            } else {
+                // Отображаем результаты
+                displayResults(data);
+            }
+        } catch (err) {
+            console.error('Search error:', err);
+            showElement(error);
+            error.textContent = 'Ошибка соединения с сервером';
+            resultsContainer.innerHTML = '';
+        } finally {
+            // Скрываем загрузку
+            hideElement(loader);
+        }
+    }
+
+    // Отображение результатов
+    function displayResults(data) {
+        if (!data.results || data.results.length === 0) {
+            resultsContainer.innerHTML = `
+                    <div class="message info">
+                        Ничего не найдено по запросу "<strong>${data.query}</strong>"
+                    </div>
+                `;
+            return;
+        }
+
+        resultsContainer.innerHTML = `
+                <div class="results-header">
+                    <h2 class="results-title">
+                        Результаты для: <strong>${data.query}</strong>
+                        <span class="results-count">${data.results.length} repos</span>
+                    </h2>
+                </div>
+                <div class="results-grid">
+                    ${data.results.map(repo => `
+                        <div class="repo-card">
+                            <div class="repo-title">
+                                <a href="${repo.html_url}"
+                                   target="_blank"
+                                   class="repo-name">
+                                    ${repo.full_name || repo.name}
+                                </a>
+                            </div>
+                            ${repo.description ? `
+                                <p class="repo-description">
+                                    ${repo.description.length > 100 ?
+            repo.description.substring(0, 100) + '...' :
+            repo.description}
+                                </p>
+                            ` : ''}
+                            <div class="repo-meta">
+                                ${repo.stargazers_count ? `
+                                    <span class="repo-stars">
+                                        ⭐ ${repo.stargazers_count}
+                                    </span>
+                                ` : ''}
+                                ${repo.language ? `
+                                    <span class="repo-language">
+                                        ${repo.language}
+                                    </span>
+                                ` : ''}
+                                ${repo.updated_at ? `
+                                    <span class="repo-date">
+                                        📅 ${new Date(repo.updated_at).toLocaleDateString('ru-RU')}
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+    }
+
+    // Обработчик ввода
+    searchInput.addEventListener('input', function(e) {
+        const query = e.target.value.trim();
+
+        // Очищаем предыдущий таймер
+        if (searchTimeout) {
+            clearTimeout(searchTimeout);
+        }
+
+        // Очищаем результаты если поле пустое
+        if (!query) {
+            hideElement(hint);
+            hideElement(error);
+            resultsContainer.innerHTML = '';
+            lastQuery = '';
+            return;
+        }
+
+        // Показываем подсказку если меньше 2 символов
+        if (query.length < 2) {
+            showElement(hint);
+            hint.textContent = 'Введите хотя бы 2 символа для начала поиска';
+            hideElement(error);
+            resultsContainer.innerHTML = '';
+            return;
+        }
+
+        hideElement(hint);
+
+        // Устанавливаем таймер для debounce (400ms)
+        searchTimeout = setTimeout(() => {
+            performSearch(query);
+        }, 400);
+    });
+
+    // Инициализация при загрузке
+    document.addEventListener('DOMContentLoaded', function() {
+        const initialQuery = '<%= query || "" %>';
+        if (initialQuery && initialQuery.length >= 2) {
+            performSearch(initialQuery);
+        }
+    });
+</script>
+</body>
+</html>
